@@ -41,28 +41,28 @@ const ISSUER: Record<Exclude<LocKey, 'WH'>, UserKey> = { CITY: 'priya', NORTH: '
 
 const CATEGORIES = ['Fasteners', 'Electrical', 'Plumbing', 'Safety & PPE', 'Hand Tools', 'Adhesives & Sealants'];
 
-// sku, name, unit, category, reorder level, typical weekly demand, delayed (no deliveries for the last 3 weeks)
-const ITEMS: [string, string, string, string, number, number, boolean?][] = [
+// sku, name, unit, category, reorder level, typical weekly demand, supplier delay (weeks without deliveries, up to today)
+const ITEMS: [string, string, string, string, number, number, number?][] = [
   ['FAS-M8-50', 'Hex bolt M8 x 50 mm, zinc (box of 100)', 'box', 'Fasteners', 15, 12],
   ['FAS-M8-NUT', 'Hex nut M8, zinc (box of 100)', 'box', 'Fasteners', 12, 10],
   ['FAS-WSH-M8', 'Flat washer M8 (box of 200)', 'box', 'Fasteners', 10, 8],
   ['FAS-SCR-4X40', 'Wood screw 4 x 40 mm (box of 200)', 'box', 'Fasteners', 25, 20],
-  ['FAS-ANC-10', 'Masonry anchor 10 mm (box of 50)', 'box', 'Fasteners', 8, 6, true],
+  ['FAS-ANC-10', 'Masonry anchor 10 mm (box of 50)', 'box', 'Fasteners', 8, 6, 3],
   ['FAS-RIV-4', 'Pop rivet 4 mm, aluminium (box of 500)', 'box', 'Fasteners', 5, 4],
   ['ELE-CBL-2.5', 'Twin & earth cable 2.5 mm², 100 m drum', 'drum', 'Electrical', 5, 4],
   ['ELE-CBL-1.5', 'Twin & earth cable 1.5 mm², 100 m drum', 'drum', 'Electrical', 4, 3],
   ['ELE-SW-1G', 'One-gang light switch, white', 'each', 'Electrical', 30, 25],
   ['ELE-SKT-2G', 'Double socket outlet, white', 'each', 'Electrical', 35, 30],
-  ['ELE-MCB-32', 'Circuit breaker 32 A, type B', 'each', 'Electrical', 10, 8, true],
+  ['ELE-MCB-32', 'Circuit breaker 32 A, type B', 'each', 'Electrical', 10, 8, 2],
   ['ELE-TIE-200', 'Cable ties 200 mm (pack of 100)', 'pack', 'Electrical', 20, 15],
   ['ELE-LED-9W', 'LED bulb 9 W E27, warm white', 'each', 'Electrical', 50, 40],
   ['PLB-PPR-20', 'PPR pipe 20 mm x 4 m', 'length', 'Plumbing', 25, 20],
   ['PLB-ELB-20', 'PPR elbow 20 mm', 'each', 'Plumbing', 50, 40],
-  ['PLB-VLV-15', 'Ball valve 15 mm, brass', 'each', 'Plumbing', 12, 10, true],
+  ['PLB-VLV-15', 'Ball valve 15 mm, brass', 'each', 'Plumbing', 12, 10, 3],
   ['PLB-PTFE', 'PTFE thread tape 12 mm', 'roll', 'Plumbing', 40, 30],
   ['PLB-TRP-40', 'Sink trap 40 mm', 'each', 'Plumbing', 8, 6],
   ['PPE-GLV-L', 'Nitrile work gloves, size L', 'pair', 'Safety & PPE', 60, 50],
-  ['PPE-GLV-M', 'Nitrile work gloves, size M', 'pair', 'Safety & PPE', 50, 40, true],
+  ['PPE-GLV-M', 'Nitrile work gloves, size M', 'pair', 'Safety & PPE', 50, 40, 2],
   ['PPE-GOG', 'Safety goggles, anti-fog', 'each', 'Safety & PPE', 12, 10],
   ['PPE-HAT', 'Hard hat, white', 'each', 'Safety & PPE', 8, 5],
   ['PPE-VEST', 'Hi-vis vest, orange', 'each', 'Safety & PPE', 10, 8],
@@ -73,7 +73,7 @@ const ITEMS: [string, string, string, string, number, number, boolean?][] = [
   ['TL-KNF', 'Utility knife with 10 blades', 'each', 'Hand Tools', 6, 5],
   ['TL-LVL-60', 'Spirit level 600 mm', 'each', 'Hand Tools', 3, 2],
   ['ADH-SIL-CLR', 'Silicone sealant, clear 300 ml', 'tube', 'Adhesives & Sealants', 30, 25],
-  ['ADH-SIL-WHT', 'Silicone sealant, white 300 ml', 'tube', 'Adhesives & Sealants', 25, 20, true],
+  ['ADH-SIL-WHT', 'Silicone sealant, white 300 ml', 'tube', 'Adhesives & Sealants', 25, 20, 2],
   ['ADH-PU-FOAM', 'Expanding foam 750 ml', 'can', 'Adhesives & Sealants', 15, 12],
   ['ADH-EPX', 'Two-part epoxy 25 ml', 'each', 'Adhesives & Sealants', 8, 6],
   ['ADH-CA-20', 'Super glue 20 g', 'each', 'Adhesives & Sealants', 12, 10],
@@ -83,7 +83,6 @@ const ARCHIVED_SKU = 'FAS-SCR-4X35';
 const ARCHIVED_ON_DAY = 50;
 
 const DAYS = 70;
-const DELAY_FROM_DAY = DAYS - 21; // delayed items get no deliveries in the last three weeks
 const DAY_MS = 24 * 3600 * 1000;
 
 /** Small deterministic PRNG (mulberry32), so every seed run tells the same story. */
@@ -218,9 +217,9 @@ export async function seed(db: Db, now = new Date()): Promise<void> {
       if (weekday === 1) {
         // Monday delivery: top the warehouse up to about 3.5 weeks of demand.
         const ref = `PO-${po++}`;
-        ITEMS.forEach(([sku, , , , , demand, delayed], i) => {
+        ITEMS.forEach(([sku, , , , , demand, delayWeeks], i) => {
           if (sku === ARCHIVED_SKU) return;
-          if (delayed && d >= DELAY_FROM_DAY) return;
+          if (delayWeeks && d >= DAYS - delayWeeks * 7) return; // supplier delay: nothing arrives
           const short = Math.ceil(demand * 3.5) - get(i, 'WH');
           if (short > demand) receive(d, i, Math.ceil(short / 5) * 5, ref);
         });
@@ -306,8 +305,8 @@ export async function seed(db: Db, now = new Date()): Promise<void> {
     await edit('PPE-GLV-L', 23, 'reorder_level', 'reorder_level', '40', '60', 60);
     await edit('TL-KNF', 30, 'category', 'category_id', 'Safety & PPE', 'Hand Tools', catId.get('Hand Tools'));
     await event('ELE-CBL-2.5', 35, 9, 'sam', { kind: 'note', body: 'Supplier is moving cable deliveries to Mondays only from next month.' });
-    await event('PLB-VLV-15', DELAY_FROM_DAY + 2, 15, 'manager', { kind: 'note', body: 'Supplier delay on brass valves: expecting stock back in about three weeks.' });
-    await edit('PLB-VLV-15', DELAY_FROM_DAY + 2, 'reorder_level', 'reorder_level', '8', '12', 12);
+    await event('PLB-VLV-15', DAYS - 19, 9, 'manager', { kind: 'note', body: 'Supplier delay on brass valves: expecting stock back in about three weeks.' });
+    await edit('PLB-VLV-15', DAYS - 19, 'reorder_level', 'reorder_level', '8', '12', 12);
     await event('PPE-GLV-M', DAYS - 3, 16, 'lee', { kind: 'note', body: 'Site crew used more than usual this week (new starters).' });
 
     await tx.query('UPDATE items SET archived_at = $2, updated_at = $2 WHERE id = $1', [bySku(ARCHIVED_SKU), at(ARCHIVED_ON_DAY, 9)]);
