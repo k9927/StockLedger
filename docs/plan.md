@@ -46,4 +46,35 @@ already shows history), user creation UI (seeded users are enough to demo roles)
 
 ## Actuals
 
-_To be filled in at the end._
+The estimates above are for a person working alone, about 12 hours over a week. That is not
+what happened. The whole build was done by an AI coding agent (Claude Code) in **one session
+of roughly an hour of wall-clock time** on 7 December 2026, from a single prompt (see
+`ai-prompts.md`). The git history is that session's real, incremental history, at its real
+timestamps. It has not been rewritten to look like a week.
+
+What the actual order was, and how it compared to the plan:
+
+| Planned session | What actually happened |
+|---|---|
+| 1. Brief → stack → schema | As planned. A short probe confirmed that PGlite supports plpgsql triggers, `FOR UPDATE`, transactions and time-zone names before committing to it. |
+| 2. Skeleton + auth | As planned. |
+| 3. Ledger + tests | As planned, and the most valuable step: the first test run found the PGlite `rowCount` bug that broke all staff permissions (`ai-prompts.md` #1). |
+| 4–7. Items, timeline, search, alerts, import/export, dashboard, seed | Done largely in one pass, before their tests were written. The tests then passed first time (57/57). That is less test-first than planned for this stretch. |
+| 8. UI pass | Took proportionally longer than estimated. The checks in a real browser found the layout overflow, a too-uniform seed, and a button that should not stretch. |
+| 9. Deploy + docs | Deployment *configuration* is done and the production database driver was verified locally. **The actual deploy needs the candidate's own GitHub, Render and Neon accounts**, so it is not done. See SUBMISSION.md. |
+
+**Where the estimate was most wrong, relative to the work itself:** the UI. The plan gave it
+1.5 h out of 12 (12%). In practice the screens, especially the movement form's per-role and
+per-kind behaviour, took a larger share than the server rules. The rules were smaller than
+expected once the ledger shape was settled.
+
+## What was cut
+
+- **Nothing from the ten goals.**
+- **Stretch ideas:** only the cheapest one (a scanner-friendly SKU + Enter in the item
+  picker). Reorder suggestions, cycle counts, suppliers and the others were not attempted.
+- **No browser end-to-end tests.** The client has no automated tests; it was checked by
+  hand.
+- **No concurrency test against a real multi-connection Postgres** for the row-lock in
+  decision 3.
+- **No dark mode, no mobile-specific layout** beyond a single-column fallback.
