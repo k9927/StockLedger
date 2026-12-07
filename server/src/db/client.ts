@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import pg from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -89,5 +90,6 @@ export async function createDbFromEnv(): Promise<Db> {
   if (process.env.DATABASE_URL) return createPgDb(process.env.DATABASE_URL);
   const dir = process.env.PGLITE_DIR ?? './.data/pglite';
   console.log(`DATABASE_URL not set: using embedded PGlite database at ${dir}`);
+  mkdirSync(dir, { recursive: true }); // PGlite creates the last folder but not its parents
   return createPgliteDb(dir);
 }
