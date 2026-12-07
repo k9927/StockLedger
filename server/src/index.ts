@@ -1,7 +1,11 @@
+import { existsSync } from 'node:fs';
 import { createApp } from './app.js';
 import { createDbFromEnv } from './db/client.js';
 import { migrate } from './db/migrate.js';
 import { seedIfEmpty } from './db/seed.js';
+
+// Local convenience only; in production the host provides real environment variables.
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const db = await createDbFromEnv();
 await migrate(db, true);

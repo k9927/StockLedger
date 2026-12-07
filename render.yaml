@@ -1,0 +1,22 @@
+# Render Blueprint: one free web service that serves both the API and the built React app.
+# The database is external (Neon free tier); paste its connection string into DATABASE_URL
+# in the Render dashboard. It is never committed.
+services:
+  - type: web
+    name: stockledger
+    runtime: node
+    plan: free
+    # Render sets NODE_ENV=production, which makes npm skip devDependencies; the build needs
+    # Vite and TypeScript, so include them explicitly.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SEED_ON_EMPTY
+        value: "true"
