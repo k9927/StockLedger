@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createPgliteDb, type Db } from '../src/db/client.js';
 import { migrate } from '../src/db/migrate.js';
-import { DEMO_PASSWORD, seedIfEmpty } from '../src/db/seed.js';
+import { DEMO_PASSWORD, seed, seedIfEmpty } from '../src/db/seed.js';
 
 let db: Db;
 let manager: ReturnType<typeof request.agent>;
@@ -19,6 +19,26 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 describe('demo seed', () => {
+  it('ends in the same state whatever day of the week it is seeded', async () => {
+    const lowStock = async (now: Date) => {
+      const fresh = await createPgliteDb();
+      try {
+        await migrate(fresh);
+        await seed(fresh, now);
+        const { rows } = await fresh.query<{ sku: string }>(
+          `SELECT i.sku FROM items i LEFT JOIN item_stock s ON s.item_id = i.id
+            WHERE i.archived_at IS NULL AND coalesce(s.on_hand, 0) <= i.reorder_level ORDER BY i.sku`,
+        );
+        return rows.map((r) => r.sku);
+      } finally {
+        await fresh.close();
+      }
+    };
+    const tuesday = await lowStock(new Date('2026-12-08T15:00:00Z')); // a Tuesday once gave no alerts at all
+    expect(tuesday.length).toBeGreaterThanOrEqual(3);
+    expect(await lowStock(new Date('2026-12-10T15:00:00Z'))).toEqual(tuesday);
+  }, 60_000);
+
   it('produces a ledger where no location is ever negative', async () => {
     const { rows } = await db.query('SELECT count(*)::int AS n FROM item_location_stock WHERE on_hand < 0');
     expect(rows[0].n).toBe(0);

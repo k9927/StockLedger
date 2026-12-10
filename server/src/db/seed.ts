@@ -107,6 +107,9 @@ interface Movement {
   at: Date;
 }
 
+/** Day of the week (0 = Sunday) that today is in the simulated calendar; see the movement simulation. */
+const SIM_TODAY_WEEKDAY = 1;
+
 export async function seedIfEmpty(db: Db): Promise<boolean> {
   const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM users');
   if (rows[0].n > 0) return false;
@@ -208,7 +211,10 @@ export async function seed(db: Db, now = new Date()): Promise<void> {
     };
 
     for (let d = 0; d < DAYS; d++) {
-      const weekday = dayStart(d).getUTCDay(); // 0 = Sunday
+      // The weekly rhythm runs on a simulated calendar in which today is always a Monday, so the demo ends in the
+      // same state whatever day it is seeded. On the real calendar, the delayed items went 22 to 28 days without a
+      // delivery depending on the weekday, and a database seeded on a Tuesday had no low-stock alerts at all.
+      const weekday = (((SIM_TODAY_WEEKDAY + d - DAYS) % 7) + 7) % 7; // 0 = Sunday
       if (d === 0) {
         ITEMS.forEach(([, , , , , demand], i) => receive(d, i, demand * 4, 'Opening stock count'));
         replenishOutlets(d, 11);
