@@ -30,9 +30,18 @@ export function createApp(db: Db) {
   app.use(loadSession(db));
 
   const api = express.Router();
+  // Public, for uptime checks and for diagnosing a deployment. On failure it names the cause by its code only
+  // (a Postgres SQLSTATE such as 28P01, or a Node error such as ENOTFOUND), never the message, which can contain
+  // host or user names. The full error goes to the server log.
   api.get('/health', async (_req, res) => {
-    await db.query('SELECT 1');
-    res.json({ ok: true });
+    try {
+      await db.query('SELECT 1');
+      res.json({ ok: true });
+    } catch (err: any) {
+      console.error('Health check failed:', err);
+      const cause = typeof err?.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(err.code) ? err.code : 'unknown';
+      res.status(503).json({ ok: false, error: { code: 'database_unavailable', cause } });
+    }
   });
   api.use('/auth', authRoutes(db));
   api.use(requireAuth); // everything below needs a signed-in user

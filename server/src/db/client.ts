@@ -95,7 +95,9 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
 export async function createDbFromEnv(): Promise<Db> {
   if (process.env.DATABASE_URL) return createPgDb(process.env.DATABASE_URL);
   // A serverless filesystem is read-only and per-instance, so an embedded database there would be useless.
-  if (process.env.VERCEL) throw new Error('DATABASE_URL is not set: add it in the Vercel project settings (Environment Variables).');
+  if (process.env.VERCEL) {
+    throw Object.assign(new Error('DATABASE_URL is not set: add it in the Vercel project settings, then redeploy.'), { code: 'DATABASE_URL_MISSING' });
+  }
   const dir = process.env.PGLITE_DIR ?? './.data/pglite';
   console.log(`DATABASE_URL not set: using embedded PGlite database at ${dir}`);
   mkdirSync(dir, { recursive: true }); // PGlite creates the last folder but not its parents

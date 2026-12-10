@@ -48,7 +48,8 @@ describe('database setup', () => {
     });
     try {
       const app = createApp(db);
-      await request(app).get('/api/health').expect(500);
+      const failed = await request(app).get('/api/health').expect(503);
+      expect(failed.body).toEqual({ ok: false, error: { code: 'database_unavailable', cause: 'unknown' } });
       await request(app).get('/api/health').expect(200);
       expect(attempts).toBe(2);
     } finally {
