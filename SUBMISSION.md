@@ -3,7 +3,7 @@
 ## Links
 
 - **GitHub repository:** https://github.com/k9927/StockLedger
-- **Live application:** _TODO: Vercel URL_
+- **Live application:** https://stock-ledger-five-alpha.vercel.app
 
 ## Notes for the reviewer
 
