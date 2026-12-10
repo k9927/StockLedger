@@ -2,7 +2,7 @@
 
 ## Links
 
-- **GitHub repository:** _TODO: public repo URL_
+- **GitHub repository:** https://github.com/k9927/StockLedger
 - **Live application:** _TODO: Render URL_
 
 ## Notes for the reviewer
