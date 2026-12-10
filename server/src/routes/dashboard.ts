@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Db } from '../db/client.js';
 
 /**
- * "Today" and "this week" depend on where the viewer is, not where the server is (Render runs in
+ * "Today" and "this week" depend on where the viewer is, not where the server is (hosts run in
  * UTC). The browser sends its IANA time zone; anything Postgres does not recognise falls back to UTC.
  */
 async function resolveTimeZone(db: Db, requested: unknown): Promise<string> {

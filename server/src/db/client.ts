@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import pg from 'pg';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 
 /**
  * The smallest database surface the app needs. Two implementations sit behind it:
@@ -32,6 +32,10 @@ export function createPgDb(connectionString: string): Db {
     // Managed hosts (Neon, Supabase) require TLS; a local Postgres usually has none.
     ssl: local || process.env.DATABASE_SSL === 'disable' ? undefined : { rejectUnauthorized: process.env.DATABASE_SSL !== 'no-verify' },
   });
+  // An idle connection dropped by the server (Neon suspends idle databases; a serverless instance can be frozen)
+  // surfaces here. Without a listener Node treats it as an uncaught error and kills the process; the pool
+  // simply opens a fresh connection for the next query.
+  pool.on('error', (err) => console.error('Idle database connection closed:', err.message));
 
   const wrap = (c: pg.Pool | pg.PoolClient): Queryable => ({
     async query(sql, params) {
@@ -65,6 +69,8 @@ export function createPgDb(connectionString: string): Db {
 
 /** dataDir undefined = in-memory (tests). PGlite serialises queries, so it is single-user only. */
 export async function createPgliteDb(dataDir?: string): Promise<Db> {
+  // Loaded on demand so production (node-postgres) never loads the WASM build.
+  const { PGlite } = await import('@electric-sql/pglite');
   const lite = await PGlite.create(dataDir);
 
   const wrap = (c: Pick<PGlite, 'query' | 'exec'>): Queryable => ({
@@ -88,6 +94,8 @@ export async function createPgliteDb(dataDir?: string): Promise<Db> {
 
 export async function createDbFromEnv(): Promise<Db> {
   if (process.env.DATABASE_URL) return createPgDb(process.env.DATABASE_URL);
+  // A serverless filesystem is read-only and per-instance, so an embedded database there would be useless.
+  if (process.env.VERCEL) throw new Error('DATABASE_URL is not set: add it in the Vercel project settings (Environment Variables).');
   const dir = process.env.PGLITE_DIR ?? './.data/pglite';
   console.log(`DATABASE_URL not set: using embedded PGlite database at ${dir}`);
   mkdirSync(dir, { recursive: true }); // PGlite creates the last folder but not its parents

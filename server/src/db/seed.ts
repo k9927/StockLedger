@@ -1,5 +1,6 @@
 import type { Db } from './client.js';
 import { hashPassword } from '../auth/sessions.js';
+import { lockSetup } from './migrate.js';
 
 /*
  * Demo data: ten weeks of a small distributor's life, simulated day by day so the ledger is
@@ -110,14 +111,14 @@ interface Movement {
 /** Day of the week (0 = Sunday) that today is in the simulated calendar; see the movement simulation. */
 const SIM_TODAY_WEEKDAY = 1;
 
+/** Loads the demo data only into a database with no users. Returns whether it did. Safe to call concurrently. */
 export async function seedIfEmpty(db: Db): Promise<boolean> {
   const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM users');
-  if (rows[0].n > 0) return false;
-  await seed(db);
-  return true;
+  if (rows[0].n > 0) return false; // the common case, answered without taking the lock
+  return seed(db, new Date(), { onlyIfEmpty: true });
 }
 
-export async function seed(db: Db, now = new Date()): Promise<void> {
+export async function seed(db: Db, now = new Date(), opts: { onlyIfEmpty?: boolean } = {}): Promise<boolean> {
   const rand = rng(20261207);
   const startOfToday = new Date(now);
   startOfToday.setUTCHours(0, 0, 0, 0);
@@ -126,7 +127,14 @@ export async function seed(db: Db, now = new Date()): Promise<void> {
 
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
-  await db.tx(async (tx) => {
+  return db.tx(async (tx) => {
+    if (opts.onlyIfEmpty) {
+      // Another instance may be seeding right now: wait for it, then look again.
+      await lockSetup(tx);
+      const { rows } = await tx.query<{ n: number }>('SELECT count(*)::int AS n FROM users');
+      if (rows[0].n > 0) return false;
+    }
+
     // --- people, places, categories --------------------------------------------------------
     const userId = {} as Record<UserKey, number>;
     for (const u of USERS) {
@@ -326,5 +334,6 @@ export async function seed(db: Db, now = new Date()): Promise<void> {
         WHERE i.id = $1 AND coalesce(s.on_hand, 0) <= i.reorder_level`,
       [bySku('FAS-ANC-10'), userId.manager, new Date(now.getTime() - 2 * 3600 * 1000)],
     );
+    return true;
   });
 }

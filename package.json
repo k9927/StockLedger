@@ -5,15 +5,17 @@
   "description": "Inventory & stock control on an append-only ledger",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "tsx watch --clear-screen=false server/src/index.ts",
     "dev:web": "vite",
-    "build": "vite build && tsc -p server/tsconfig.json",
+    "build": "vite build && npm run build:server",
+    "build:server": "tsc -p server/tsconfig.json",
+    "vercel-build": "npm run build:server",
     "start": "node server/dist/index.js",
-    "db:seed": "tsx server/src/db/seed-cli.ts",
+    "db:setup": "tsx server/src/db/setup-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p client/tsconfig.json --noEmit"
   },

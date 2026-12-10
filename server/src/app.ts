@@ -21,7 +21,7 @@ const CLIENT_DIST = fileURLToPath(new URL('../../client/dist', import.meta.url))
 
 export function createApp(db: Db) {
   const app = express();
-  app.set('trust proxy', 1); // behind Render's proxy: req.ip and secure cookies need this
+  app.set('trust proxy', 1); // behind the host's proxy: req.ip (login rate limit) needs the real client address
   app.disable('x-powered-by');
 
   app.use(express.json({ limit: '1mb' }));

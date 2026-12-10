@@ -23,7 +23,7 @@ function ManagerOnly({ children }: { children: ReactNode }) {
 
 export function App() {
   const { user, loading } = useAuth();
-  if (loading) return <Loading what="Starting up (a sleeping free-tier server can take up to a minute)" />;
+  if (loading) return <Loading what="Starting up (the first visit after a quiet spell takes a few seconds)" />;
   if (!user) return <LoginPage />;
 
   return (

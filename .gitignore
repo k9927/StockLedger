@@ -14,3 +14,6 @@ venv/
 # local PGlite database used when DATABASE_URL is not set
 .data/
 coverage/
+
+# Vercel CLI project link and local build output
+.vercel/
