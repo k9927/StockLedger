@@ -113,13 +113,41 @@ Then:
   - **First cold start:** it migrated and seeded, and login, the dashboard, alerts, a
     `text/csv` import, the export and a 404 all behaved correctly.
   - **Second cold start:** it did neither again, and answered in 43 ms.
-- **Not verified here:** an actual Vercel deployment. That needs the candidate's account.
+- **The real deployment**, later the same day. The first deployment had no `DATABASE_URL`
+  (§3). Pages loaded and the API answered "Please sign in", but `/api/health`, the only
+  route that touches the database without a session, returned a bare 500. That could not be
+  diagnosed from outside. The health check now returns 503 with the error's *code* only
+  (`DATABASE_URL_MISSING`, a Postgres SQLSTATE, or a Node error such as `ENOTFOUND`), never
+  the message, which can contain host or user names (commit `758b9c8`). Once the variable
+  was set and the site redeployed, the health check passed about two minutes later. The
+  first request had migrated and seeded the database.
 
 ## 3. My own review
 
-> **To be completed by the candidate.** Add here the prompts you used, and what you checked
-> yourself, while reviewing this code before submitting: questions you asked to understand
-> parts of it, anything you changed, anything you disagreed with. The brief is explicit that
-> "the AI wrote it" is not an answer in the follow-up call, so this section should show you
-> have read and can explain the ledger service, the triggers, the alert-dismissal rule and
-> the search query in particular.
+What I did myself after the build, on 10 December 2026, and the main prompts I used.
+
+- **Deployment.**
+  - I created the public GitHub repository and gave the agent its URL to push to.
+  - I set up the Neon database. When the agent recommended Neon, I first asked what it
+    meant:
+    > neon db u are saying?
+  - I then asked whether we could use Vercel rather than Render, and agreed to the change
+    (§2):
+    > can we use vercel?
+- **The first deploy failed, and why.**
+  - I asked the agent to check the live URL. It found the pages loading and the API
+    answering, but every database call failing. The likely cause, it said, was that
+    `DATABASE_URL` had not reached the function.
+  - It hadn't:
+    > oh yes i forgot to add the database_url in env variables
+  - I added the variable in Vercel and redeployed. A variable set after a deployment only
+    applies to later deployments.
+- **Checking the live app.**
+  - I asked which demo account to sign in with:
+    > what should i write in for sign in which email and password
+  - I signed in on the live site as the manager. I checked the dashboard against what the
+    seed should produce: 34 active items, and 5 at or below reorder level. The alerts badge
+    showed 4, because the fifth alert is dismissed on purpose. There were 10 movements
+    today, in my own time zone (Asia/Calcutta).
+  - The chart's current week showed issues but no receipts. The agent explained why: the
+    week had only just started, and the demo's weekly delivery had not landed yet.

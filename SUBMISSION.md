@@ -80,13 +80,17 @@ live in environment variables.
 
 ## How much time did you actually spend?
 
-_TODO (candidate): your own time reviewing, deploying and learning the code._
+Far less than the 12-hour budget. The commit times show where it went:
 
-For the record, the code, tests and first drafts of all docs were produced by an AI coding
-agent in a single session of about an hour on 7 December 2026, from a one-line prompt. A
-follow-up session on 10 December moved the deployment from Render to Vercel. The git history
-shows both sessions as they happened. See `docs/plan.md` § Actuals and
-`docs/ai-prompts.md`.
+| When | What | Time |
+|---|---|---|
+| 7 Dec 2026, evening | AI build session: the code, tests and first drafts of all docs, from a one-line prompt (commits 22:29–23:03) | about 1 hour |
+| 10 Dec 2026, afternoon | Pushed to GitHub and created the Neon database. Moved the deployment from Render to Vercel with the AI, which also found and fixed the weekday seed bug (commits 16:23–17:00) | about 40 minutes |
+| 10 Dec 2026, evening | Created the Vercel project. The first deploy had no `DATABASE_URL`; I added it and redeployed. Then signed in and checked the live app (commits 23:26–23:29) | not timed |
+
+I did not time my own setup work in the Vercel and Neon dashboards precisely. What I did
+myself, and the prompts I used, are in `docs/ai-prompts.md` §3. See also `docs/plan.md`
+§ Actuals.
 
 ## What would you do next, with another 12 hours?
 
