@@ -74,7 +74,48 @@ the code, or by using the app.
   staff, `fetch` calls to `/api/users`, `POST /api/items`, and an issue at an unassigned
   location all returned 403, proving the server enforces roles and not just the UI.
 
-## 2. My own review
+## 2. Deploying to Vercel instead of Render
+
+A follow-up session on 10 December 2026, at deploy time. The repository had been pushed, and
+the plan was Render plus Neon (`decisions.md` #7). After creating the Neon database, I asked:
+
+> can we use vercel?
+
+The agent proposed running the whole app on Vercel instead of only the frontend: the static
+build, plus the Express app as one serverless function, on one origin, with the same Neon
+database. Its reasoning was that Render's free server sleeps and takes up to a minute to wake.
+Then:
+
+> ok do it
+
+### What was wrong or surprising, and what was changed
+
+| # | What | How it was caught | What changed |
+|---|---|---|---|
+| 1 | **Vercel builds functions before it runs the build command.** An `api/index.js` importing the compiled server from `server/dist` would have been bundled before `server/dist` existed. | The agent read Vercel's builder source (`@vercel/fs-detectors`, `@vercel/node`) rather than assuming the order. | A `vercel-build` script compiles the server. Vercel's Node builder runs that script before tracing the function. |
+| 2 | **Vercel's request helpers would have broken CSV import.** For a plain `(req, res)` handler, Vercel reads the body itself and turns `text/csv` into `undefined`, so Express's text parser gets nothing. | Same source reading (`helpers.ts`). The helpers are skipped when the default export is the app itself. | `api/index.js` exports the Express app, built synchronously over a lazily set-up database. A test sends a `text/csv` import through that path. |
+| 3 | **The demo seed depended on the real day of the week.** Deliveries ran on real Mondays, so how long the "supplier-delayed" items went without stock varied by up to a week. A database seeded on a Tuesday had **no low-stock alerts at all**; other days gave 2 to 5. Correction #8 above had only ever been checked on a Monday. | Two dashboard tests failed when re-run on a Thursday. A probe then seeded once for each weekday. | The weekly rhythm now runs on a simulated calendar in which today is always a Monday. Every weekday now gives the same 4 active alerts plus 1 dismissed. A test seeds on a Tuesday and a Thursday and compares. |
+| 4 | Database setup ran once at boot, which a serverless function does not have, and nothing stopped two instances from migrating or seeding at the same moment. | Design review of the move. | `createLazyDb` sets up on the first query and retries after a failure. Migrations and the seed take a transaction-level advisory lock and re-check. |
+| 5 | The `db:seed` npm script pointed at a file that was never created. | Noticed while adding a setup command. | Replaced by `npm run db:setup` (`server/src/db/setup-cli.ts`). |
+| 6 | node-postgres's pool had no `error` listener. An idle connection dropped by the server (Neon suspends idle databases) would have crashed the process. | Review for serverless conditions. | The pool logs and carries on. |
+
+### Verification
+
+- **61 tests** across 7 files, including the new setup tests and the weekday test.
+- **Vercel's CLI could not build on this Windows machine:** it needs symlinks, which Windows
+  blocks without Developer Mode. Its two jobs were checked separately instead:
+  - **The build:** `npm run vercel-build` from a clean checkout produces `server/dist`.
+  - **The bundle:** Vercel's tracer, `@vercel/nft`, run on `api/index.js` with Linux-style
+    paths. The migrations are traced in, and excluding PGlite takes the function from
+    20.6 MB to 3.4 MB.
+- **The function itself:** its default export was served over HTTP against PGlite's
+  Postgres wire-protocol server, through node-postgres.
+  - **First cold start:** it migrated and seeded, and login, the dashboard, alerts, a
+    `text/csv` import, the export and a 404 all behaved correctly.
+  - **Second cold start:** it did neither again, and answered in 43 ms.
+- **Not verified here:** an actual Vercel deployment. That needs the candidate's account.
+
+## 3. My own review
 
 > **To be completed by the candidate.** Add here the prompts you used, and what you checked
 > yourself, while reviewing this code before submitting: questions you asked to understand

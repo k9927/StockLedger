@@ -3,14 +3,14 @@
 ## Links
 
 - **GitHub repository:** https://github.com/k9927/StockLedger
-- **Live application:** _TODO: Render URL_
+- **Live application:** _TODO: Vercel URL_
 
 ## Notes for the reviewer
 
-- **The host sleeps when idle.** It is a Render free web service, so the first request after
-  about 15 minutes of inactivity can take up to a minute while it wakes. The page shows
-  "Starting up…" while it waits. The database (Neon free tier) also suspends when idle but
-  wakes in about a second.
+- **The first request after a quiet spell is a little slower.** The API is a Vercel
+  serverless function, which cold-starts in about a second. The database (Neon free tier)
+  suspends when idle and also takes about a second to wake. The page shows "Starting up…"
+  while it waits.
 - **The demo data is a simulated ten weeks** ending at the moment the database was first
   seeded:
   - about 4,500 movements across a warehouse, two stores and a project site
@@ -34,7 +34,7 @@
 - **To run it locally** (Node 20+; no database install needed, it uses an embedded Postgres):
   ```
   npm install
-  npm test          # 57 API tests against a fresh in-memory Postgres per file
+  npm test          # 61 API tests against a fresh in-memory Postgres per file
   npm run dev       # http://localhost:5173, seeded on first start
   ```
   Production build: `npm run build && npm start` on http://localhost:3001. Set
@@ -61,7 +61,7 @@ live in environment variables.
 | Frontend | React 19 + React Router 7, built with Vite, plain CSS, hand-written SVG charts | Mainstream and fast to build with. Only two simple charts, so no chart library |
 | Backend | Node + Express 5 + TypeScript, zod for validation, bcryptjs, server-side sessions | Express 5 forwards async errors natively. zod gives per-field messages from one schema per input |
 | Database | PostgreSQL, through hand-written SQL (`pg`). PGlite (Postgres in WASM) for local dev and tests | The rules live partly in the database (triggers, CHECKs, views), which needs real Postgres. PGlite lets tests run that exact schema with no install (`decisions.md` #6) |
-| Hosting | Render free web service (API and SPA on one origin) + Neon free Postgres | One origin keeps session cookies first-party and avoids CORS. Neon free does not expire (`decisions.md` #7) |
+| Hosting | Vercel: static SPA plus the Express API as one serverless function, on one origin. Neon free Postgres | One origin keeps session cookies first-party and avoids CORS. No sleeping server to wake. Neon free does not expire (`decisions.md` #7, reversed from Render) |
 
 ## Goal checklist
 
@@ -83,8 +83,9 @@ live in environment variables.
 _TODO (candidate): your own time reviewing, deploying and learning the code._
 
 For the record, the code, tests and first drafts of all docs were produced by an AI coding
-agent in a single session of about an hour on 7 December 2026, from a one-line prompt. The
-git history shows that session as it happened. See `docs/plan.md` § Actuals and
+agent in a single session of about an hour on 7 December 2026, from a one-line prompt. A
+follow-up session on 10 December moved the deployment from Render to Vercel. The git history
+shows both sessions as they happened. See `docs/plan.md` § Actuals and
 `docs/ai-prompts.md`.
 
 ## What would you do next, with another 12 hours?

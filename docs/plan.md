@@ -61,7 +61,7 @@ What the actual order was, and how it compared to the plan:
 | 3. Ledger + tests | As planned, and the most valuable step: the first test run found the PGlite `rowCount` bug that broke all staff permissions (`ai-prompts.md` #1). |
 | 4–7. Items, timeline, search, alerts, import/export, dashboard, seed | Done largely in one pass, before their tests were written. The tests then passed first time (57/57). That is less test-first than planned for this stretch. |
 | 8. UI pass | Took proportionally longer than estimated. The checks in a real browser found the layout overflow, a too-uniform seed, and a button that should not stretch. |
-| 9. Deploy + docs | Deployment *configuration* is done and the production database driver was verified locally. **The actual deploy needs the candidate's own GitHub, Render and Neon accounts**, so it is not done. See SUBMISSION.md. |
+| 9. Deploy + docs | Deployment *configuration* is done and the production database driver was verified locally. **The actual deploy needs the candidate's own GitHub, Vercel and Neon accounts.** At deploy time the host changed from Render to Vercel (`decisions.md` #7). That was done in a follow-up session on 10 December (`ai-prompts.md` §2). |
 
 **Where the estimate was most wrong, relative to the work itself:** the UI. The plan gave it
 1.5 h out of 12 (12%). In practice the screens, especially the movement form's per-role and

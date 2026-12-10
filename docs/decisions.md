@@ -1,7 +1,7 @@
 # Decisions
 
-These are the decisions that shaped the codebase. Each one had a real alternative. Decision 10
-was later reversed.
+These are the decisions that shaped the codebase. Each one had a real alternative. Decisions 7
+and 10 were later reversed.
 
 ## Decision 1: Ledger shape. One row per movement, with signed effects derived in a view
 
@@ -108,10 +108,11 @@ was later reversed.
   `ai-prompts.md`). The production driver was then exercised end to end against PGlite's
   wire-protocol server.
 
-## Decision 7: One web service on Render with Neon Postgres, not the suggested Vercel + Render + Supabase
+## Decision 7: One origin for the app and the API, with Neon Postgres (host later changed from Render to Vercel)
 
-- **Chose:** Express serves both `/api` and the built React files from one Render free web
-  service. The database is Neon's free Postgres.
+- **Chose (first):** Express serves both `/api` and the built React files from one Render free
+  web service. The database is Neon's free Postgres. This rejects the brief's suggested
+  Vercel + Render + Supabase split.
 - **Rejected:**
   - **The frontend on Vercel and the API on Render.** That means cross-origin requests, so
     CORS, and session cookies that must be `SameSite=None; Secure`. Third-party cookie
@@ -125,6 +126,21 @@ was later reversed.
 - **Why:** the fewest moving parts that still meet "free tier, reachable by URL". It also
   allows the simplest secure session setup: a first-party `httpOnly`, `SameSite=Lax` cookie,
   which is the CSRF defence as well.
+- **Later reversed (the host, at deploy time):** the app now runs entirely on Vercel.
+  - **The setup:** the React build is served as static files, and the Express app runs as one
+    serverless function (`api/index.js`) that `vercel.json` routes `/api/*` to. It is still
+    one origin with the same cookie and the same Neon database, so the reasons above still
+    hold.
+  - **What changed the call:** Render's free web service sleeps after about 15 minutes idle
+    and takes up to a minute to wake. A reviewer opening the link would very likely hit that.
+    A Vercel function cold-starts in about a second. It is also one account fewer.
+  - **The cost:** a serverless function has no startup step, so database setup moved from
+    boot to the first query (`createLazyDb` in `db/setup.ts`). Cold starts can overlap, so it
+    now takes an advisory lock.
+  - **Two Vercel specifics** also shaped the code: the `vercel-build` script and exporting the
+    Express app itself (see `architecture.md`, "Where each piece runs").
+  - `render.yaml` was removed. `npm start` still works on any host that runs a long-lived
+    Node process.
 
 ## Decision 8: Quantities are whole numbers of the item's unit of measure
 
@@ -171,8 +187,8 @@ was later reversed.
   and week boundaries with `date_trunc(... now() AT TIME ZONE tz) AT TIME ZONE tz`. Weeks
   start on Monday (ISO).
 - **Rejected:**
-  - **Server time.** Render runs in UTC, so "movements today" would roll over at 05:30 for a
-    user in India.
+  - **Server time.** Hosted servers run in UTC, so "movements today" would roll over at 05:30
+    for a user in India.
   - **A single company time-zone setting.** Better for a multi-site company in different
     zones, but it is one more setting to manage, and nothing in the brief asks for it.
 - **Why:** the headline numbers should match what the person reading them means by "today".
